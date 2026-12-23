@@ -423,9 +423,12 @@ def extract_filename_from_url(url):
     # Parse the URL and get the query parameters
     parsed_url = urlparse(url)
     query_params = parse_qs(parsed_url.query)
-    # Extract the filename from the 'dl' parameter
-    filename = query_params.get('dl', [None])[0]
-    return filename
+    if 'dl' in query_params:
+        # If the dl parameter exists, extract and return the filename from that
+        return query_params.get('dl', [None])[0]
+    else:
+        # If the 'dl' parameter does not exist, extract and return filename from url path
+        return os.path.basename(parsed_url.path)
 
 
 def check_excluded_mods(mod_filename: str, mod_name: str) -> bool:
@@ -621,7 +624,8 @@ def update_mod_and_handle_files(mod, mods_path):
 
     # 1. Download new version to a temporary file
     url = mod['download_url']
-    temp_filename = "temp_" + extract_filename_from_url(os.path.basename(url))
+    mod_filename = extract_filename_from_url(url)
+    temp_filename = "temp_" + mod_filename
     temp_download_path = mods_path / temp_filename
     try:
         download_file(url, temp_download_path)
@@ -654,11 +658,10 @@ def update_mod_and_handle_files(mod, mods_path):
                 zip_ref.extractall(original_path)
             logging.info(f"Successfully installed new version of {mod_name} directory")
         else:  # zip or cs
-            final_filename = extract_filename_from_url(os.path.basename(url))
-            final_path = mods_path / final_filename
+            final_path = mods_path / mod_filename
             shutil.move(str(temp_download_path), str(final_path))
             logging.info(f"Successfully installed new version of {mod_name} file")
-            mod['New_Filename'] = final_filename
+            mod['New_Filename'] = mod_filename
             mod['New_Path'] = str(final_path)
 
     except Exception as e:
